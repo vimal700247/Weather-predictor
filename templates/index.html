@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Weather Prediction System — Gaussian Naive Bayes &amp; Bayes' Theorem</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-muted: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --sunny: #f59e0b;
+      --cloudy: #64748b;
+      --rainy: #2563eb;
+      --normal-bg: #ecfdf5;
+      --normal-border: #10b981;
+      --normal-text: #065f46;
+      --advisory-bg: #fffbeb;
+      --advisory-border: #f59e0b;
+      --advisory-text: #92400e;
+      --high-bg: #fef2f2;
+      --high-border: #ef4444;
+      --high-text: #991b1b;
+      --radius: 14px;
+      --shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: linear-gradient(180deg, #e0f2fe 0%, var(--bg) 280px);
+      color: var(--text);
+      line-height: 1.55;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 3.5rem;
+    }
+
+    header.hero {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 0.3rem 0.85rem;
+      border-radius: 999px;
+      background: #dbeafe;
+      color: #1e40af;
+      font-size: 0.8rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      margin-bottom: 0.6rem;
+    }
+
+    header.hero h1 {
+      margin: 0 0 0.5rem;
+      font-size: clamp(1.7rem, 3vw, 2.35rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    header.hero p {
+      margin: 0 auto;
+      max-width: 680px;
+      color: var(--text-muted);
+      font-size: 1rem;
+    }
+
+    .grid-main {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+      align-items: start;
+      margin-bottom: 2.5rem;
+    }
+
+    @media (max-width: 860px) {
+      .grid-main {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 1.5rem;
+    }
+
+    .card h2 {
+      margin: 0 0 0.35rem;
+      font-size: 1.2rem;
+      font-weight: 700;
+    }
+
+    .card-subtitle {
+      margin: 0 0 1.25rem;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+
+    .presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .preset-btn {
+      border: 1px solid var(--border);
+      background: var(--surface-muted);
+      color: var(--text);
+      padding: 0.4rem 0.75rem;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .preset-btn:hover {
+      background: #e2e8f0;
+      border-color: #cbd5e1;
+    }
+
+    .control-group {
+      margin-bottom: 1.15rem;
+      padding: 0.85rem 1rem;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    .control-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 0.55rem;
+    }
+
+    .control-header label {
+      font-weight: 600;
+      font-size: 0.94rem;
+    }
+
+    .num-input-wrap {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .num-input-wrap input[type="number"] {
+      width: 84px;
+      padding: 0.32rem 0.5rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      text-align: right;
+      color: var(--text);
+      background: #ffffff;
+    }
+
+    .unit {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      min-width: 34px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    .range-bounds {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 0.2rem;
+    }
+
+    .submit-btn {
+      width: 100%;
+      padding: 0.85rem 1.2rem;
+      border: none;
+      border-radius: 10px;
+      background: var(--primary);
+      color: #ffffff;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.1s ease;
+      margin-top: 0.35rem;
+    }
+
+    .submit-btn:hover {
+      background: var(--primary-hover);
+    }
+
+    .submit-btn:active {
+      transform: translateY(1px);
+    }
+
+    .error-box {
+      padding: 0.9rem 1rem;
+      border-radius: 10px;
+      background: var(--high-bg);
+      border: 1px solid var(--high-border);
+      color: var(--high-text);
+      font-weight: 600;
+      margin-bottom: 1rem;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 2.5rem 1rem;
+      color: var(--text-muted);
+      background: var(--surface-muted);
+      border: 1px dashed #cbd5e1;
+      border-radius: 12px;
+    }
+
+    .prediction-hero {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 1rem;
+      padding: 1.15rem 1.25rem;
+      border-radius: 12px;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      margin-bottom: 1.25rem;
+    }
+
+    .prediction-label {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .prediction-class {
+      font-size: 2rem;
+      font-weight: 800;
+      margin: 0.1rem 0 0;
+    }
+
+    .prediction-class.sunny { color: #d97706; }
+    .prediction-class.cloudy { color: #475569; }
+    .prediction-class.rainy { color: #1d4ed8; }
+
+    .confidence-pill {
+      padding: 0.45rem 0.9rem;
+      border-radius: 999px;
+      background: #e2e8f0;
+      font-weight: 700;
+      font-size: 0.9rem;
+    }
+
+    .alert-banner {
+      padding: 1rem 1.15rem;
+      border-radius: 12px;
+      border-left: 5px solid;
+      margin-bottom: 1.35rem;
+    }
+
+    .alert-banner.normal {
+      background: var(--normal-bg);
+      border-color: var(--normal-border);
+      color: var(--normal-text);
+    }
+
+    .alert-banner.advisory {
+      background: var(--advisory-bg);
+      border-color: var(--advisory-border);
+      color: var(--advisory-text);
+    }
+
+    .alert-banner.high {
+      background: var(--high-bg);
+      border-color: var(--high-border);
+      color: var(--high-text);
+    }
+
+    .alert-title {
+      font-weight: 800;
+      font-size: 1rem;
+      margin-bottom: 0.2rem;
+    }
+
+    .alert-detail {
+      font-size: 0.9rem;
+      margin: 0;
+    }
+
+    .probs-section h3 {
+      font-size: 0.98rem;
+      margin: 0 0 0.85rem;
+    }
+
+    .prob-row {
+      margin-bottom: 0.85rem;
+    }
+
+    .prob-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin-bottom: 0.3rem;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 12px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+
+    .progress-fill.sunny { background: var(--sunny); }
+    .progress-fill.cloudy { background: var(--cloudy); }
+    .progress-fill.rainy { background: var(--rainy); }
+
+    .charts-section h2 {
+      font-size: 1.35rem;
+      margin: 0 0 0.35rem;
+    }
+
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.5rem;
+      margin-top: 1.25rem;
+    }
+
+    @media (max-width: 860px) {
+      .charts-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .chart-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 1.15rem;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .chart-card h3 {
+      margin: 0 0 0.3rem;
+      font-size: 1.05rem;
+    }
+
+    .chart-card p {
+      margin: 0 0 0.9rem;
+      font-size: 0.86rem;
+      color: var(--text-muted);
+    }
+
+    .chart-card img {
+      width: 100%;
+      height: auto;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="hero">
+      <span class="badge">Gaussian Naive Bayes + Explicit Bayes' Theorem</span>
+      <h1>Weather Prediction System</h1>
+      <p>
+        Enter current meteorological observations to compute class-wise posterior probabilities
+        and trigger tiered rainfall advisories.
+      </p>
+    </header>
+
+    <main>
+      <div class="grid-main">
+        <section class="card" aria-labelledby="input-heading">
+          <h2 id="input-heading">Atmospheric Readings</h2>
+          <p class="card-subtitle">Adjust the sliders or type exact measurements, then run prediction.</p>
+
+          <form method="POST" action="/">
+            <div class="presets" aria-label="Sample weather presets">
+              <button type="submit" name="preset" value="sunny" class="preset-btn" formnovalidate>Sunny Preset</button>
+              <button type="submit" name="preset" value="cloudy" class="preset-btn" formnovalidate>Cloudy Preset</button>
+              <button type="submit" name="preset" value="rainy" class="preset-btn" formnovalidate>Rainy Preset</button>
+            </div>
+            <div class="control-group">
+              <div class="control-header">
+                <label for="temperature-num">Temperature</label>
+                <div class="num-input-wrap">
+                  <input
+                    id="temperature-num"
+                    name="temperature"
+                    type="number"
+                    min="-20"
+                    max="55"
+                    step="0.5"
+                    value="{{ form_values.temperature }}"
+                    required
+                  />
+                  <span class="unit">&deg;C</span>
+                </div>
+              </div>
+              <input
+                id="temperature-range"
+                type="range"
+                min="-10"
+                max="45"
+                step="0.5"
+                value="{{ form_values.temperature }}"
+                aria-label="Temperature slider in degrees Celsius"
+              />
+              <div class="range-bounds"><span>-10 &deg;C</span><span>45 &deg;C</span></div>
+            </div>
+
+            <div class="control-group">
+              <div class="control-header">
+                <label for="humidity-num">Humidity</label>
+                <div class="num-input-wrap">
+                  <input
+                    id="humidity-num"
+                    name="humidity"
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="1"
+                    value="{{ form_values.humidity }}"
+                    required
+                  />
+                  <span class="unit">%</span>
+                </div>
+              </div>
+              <input
+                id="humidity-range"
+                type="range"
+                min="0"
+                max="100"
+                step="1"
+                value="{{ form_values.humidity }}"
+                aria-label="Humidity slider in percent"
+              />
+              <div class="range-bounds"><span>0%</span><span>100%</span></div>
+            </div>
+
+            <div class="control-group">
+              <div class="control-header">
+                <label for="wind-num">Wind Speed</label>
+                <div class="num-input-wrap">
+                  <input
+                    id="wind-num"
+                    name="wind_speed"
+                    type="number"
+                    min="0"
+                    max="120"
+                    step="0.5"
+                    value="{{ form_values.wind_speed }}"
+                    required
+                  />
+                  <span class="unit">km/h</span>
+                </div>
+              </div>
+              <input
+                id="wind-range"
+                type="range"
+                min="0"
+                max="60"
+                step="0.5"
+                value="{{ form_values.wind_speed }}"
+                aria-label="Wind speed slider in km/h"
+              />
+              <div class="range-bounds"><span>0 km/h</span><span>60 km/h</span></div>
+            </div>
+
+            <div class="control-group">
+              <div class="control-header">
+                <label for="pressure-num">Atmospheric Pressure</label>
+                <div class="num-input-wrap">
+                  <input
+                    id="pressure-num"
+                    name="pressure"
+                    type="number"
+                    min="950"
+                    max="1050"
+                    step="0.5"
+                    value="{{ form_values.pressure }}"
+                    required
+                  />
+                  <span class="unit">hPa</span>
+                </div>
+              </div>
+              <input
+                id="pressure-range"
+                type="range"
+                min="980"
+                max="1040"
+                step="0.5"
+                value="{{ form_values.pressure }}"
+                aria-label="Atmospheric pressure slider in hPa"
+              />
+              <div class="range-bounds"><span>980 hPa</span><span>1040 hPa</span></div>
+            </div>
+
+            <button type="submit" class="submit-btn">Predict Weather</button>
+          </form>
+        </section>
+
+        <section class="card" aria-labelledby="results-heading">
+          <h2 id="results-heading">Prediction &amp; Alert Output</h2>
+          <p class="card-subtitle">Posterior probabilities from the trained Gaussian Naive Bayes classifier.</p>
+
+          {% if error_message %}
+            <div class="error-box" role="alert">{{ error_message }}</div>
+          {% endif %}
+
+          {% if prediction %}
+            <div class="prediction-hero">
+              <div>
+                <div class="prediction-label">Predicted Weather Class</div>
+                <div class="prediction-class {{ prediction.predicted_key }}">
+                  {{ prediction.predicted_class }}
+                </div>
+              </div>
+              <div class="confidence-pill">
+                Confidence: {{ prediction.confidence_pct }}%
+              </div>
+            </div>
+
+            <div class="alert-banner {{ prediction.alert.tier }}" role="status" aria-live="polite">
+              <div class="alert-title">{{ prediction.alert.label }}</div>
+              <p class="alert-detail">{{ prediction.alert.detail }}</p>
+            </div>
+
+            <div class="probs-section">
+              <h3>Class-Wise Posterior Probabilities</h3>
+              {% for bar in prediction.probability_bars %}
+                <div class="prob-row">
+                  <div class="prob-meta">
+                    <span>{{ bar.label }}</span>
+                    <span>{{ bar.pct }}%</span>
+                  </div>
+                  <div
+                    class="progress-track"
+                    role="progressbar"
+                    aria-label="{{ bar.label }} probability"
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                    aria-valuenow="{{ bar.pct }}"
+                  >
+                    <div class="progress-fill {{ bar.key }}" style="width: {{ bar.pct }}%;"></div>
+                  </div>
+                </div>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="empty-state">
+              <p><strong>No prediction run yet.</strong></p>
+              <p>Set your meteorological readings on the left and click <strong>Predict Weather</strong> to inspect posterior probabilities and the alert tier.</p>
+            </div>
+          {% endif %}
+        </section>
+      </div>
+
+      <section class="charts-section" aria-labelledby="charts-heading">
+        <h2 id="charts-heading">Exploratory Data Analysis &amp; Model Evaluation</h2>
+        <p class="card-subtitle">
+          High-DPI diagnostics generated by <code>weather_prediction.py</code> from the cleaned dataset.
+        </p>
+
+        {% if charts %}
+          <div class="charts-grid">
+            {% for chart in charts %}
+              <article class="chart-card">
+                <h3>{{ chart.title }}</h3>
+                <p>{{ chart.caption }}</p>
+                <img
+                  src="{{ url_for('static', filename=chart.url) }}"
+                  alt="{{ chart.title }}"
+                  loading="lazy"
+                />
+              </article>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="empty-state">
+            <p>Charts not found in <code>static/charts/</code>. Run <code>python weather_prediction.py</code> to generate them.</p>
+          </div>
+        {% endif %}
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const pairs = [
+      ["temperature-num", "temperature-range"],
+      ["humidity-num", "humidity-range"],
+      ["wind-num", "wind-range"],
+      ["pressure-num", "pressure-range"]
+    ];
+
+    pairs.forEach(([numId, rangeId]) => {
+      const numEl = document.getElementById(numId);
+      const rangeEl = document.getElementById(rangeId);
+      if (!numEl || !rangeEl) return;
+
+      rangeEl.addEventListener("input", () => {
+        numEl.value = rangeEl.value;
+      });
+
+      numEl.addEventListener("input", () => {
+        const val = parseFloat(numEl.value);
+        if (!Number.isNaN(val)) {
+          const min = parseFloat(rangeEl.min);
+          const max = parseFloat(rangeEl.max);
+          rangeEl.value = Math.min(max, Math.max(min, val));
+        }
+      });
+    });
+  </script>
+</body>
+</html>
